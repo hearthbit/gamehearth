@@ -20,7 +20,7 @@
  *   7. stops the server and deletes the temporary data folder.
  *
  * Shot names: home, home-wide, lobby, lobby-tv, mau-mau, farbfelder-tv, farbfelder-phone, mauerbrecher,
- * angelteich, kritzelkiste-draw, kritzelkiste-guess, admin-games. --only takes a comma-separated list;
+ * angelteich, kritzelkiste-draw, kritzelkiste-guess, schattenbuehne, admin-games. --only takes a comma-separated list;
  * --out writes elsewhere; --keep-png also keeps the raw PNGs; --debug adds a few intermediate PNGs.
  * Look at every image before committing it: no URL bar, no private names, no host other than localhost.
  */
@@ -434,6 +434,46 @@ async function angelteichScene(browser, base, anna, shots) {
   await ben.context().close();
 }
 
+async function tapUntil(page, target, next) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    await page.waitForTimeout(700);
+    if ((await next.count()) > 0) {
+      return;
+    }
+    await target.click({ timeout: 10_000 }).catch(() => undefined);
+  }
+  await next.first().waitFor({ timeout: 10_000 });
+}
+
+async function tapUntilGone(page, target) {
+  for (let attempt = 0; attempt < 8 && (await target.count()) > 0; attempt++) {
+    await page.waitForTimeout(700);
+    await target.click({ timeout: 3000 }).catch(() => undefined);
+  }
+}
+
+async function schattenbuehneScene(anna, shots) {
+  await anna.goto("/");
+  await anna.getByRole("listitem").filter({ hasText: "Shadow Stage" }).getByRole("button", { name: "Play" }).click();
+  await anna.locator("iframe").waitFor();
+  await settle(anna, 1500);
+  const game = frame(anna);
+  const curtain = game.getByRole("button", { name: "Curtain up" });
+  const stations = game.locator(".mapw .node");
+  const enter = game.getByRole("button", { name: "Enter", exact: true });
+  await tapUntil(anna, game.getByRole("button", { name: "Skip", exact: true }), game.locator("#title-new"));
+  await tapUntil(anna, game.locator("#title-new"), curtain);
+  await tapUntil(anna, curtain, stations);
+  await settle(anna, 1000);
+  await shots.debug("schattenbuehne-map", anna);
+  const fights = game.locator(".mapw .node[aria-label^='Fight']");
+  await tapUntil(anna, (await fights.count()) > 0 ? fights.first() : stations.first(), enter);
+  await tapUntilGone(anna, enter);
+  await settle(anna, 3000);
+  await shots.debug("schattenbuehne-fight-start", anna);
+  await shots.take("schattenbuehne", anna);
+}
+
 const circle = (cx, cy, rx, ry, from = 0, to = Math.PI * 2, count = 28) =>
   Array.from({ length: count + 1 }, (_, index) => {
     const angle = from + ((to - from) * index) / count;
@@ -612,6 +652,7 @@ async function main() {
       [["mauerbrecher"], () => mauerbrecherScene(anna, shots)],
       [["angelteich"], () => angelteichScene(browser, server.base, anna, shots)],
       [["kritzelkiste-draw", "kritzelkiste-guess"], () => kritzelkisteScene(browser, server.base, anna, shots)],
+      [["schattenbuehne"], () => schattenbuehneScene(anna, shots)],
     ];
     for (const [names, scene] of scenes) {
       if (names.some(wanted)) {

@@ -958,8 +958,41 @@ details li::before {
   }
 
   .gallery {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 18px;
+  }
+
+  .gallery > .game {
+    grid-column: span 2;
+  }
+
+  .gallery > .game:nth-child(4):nth-last-child(2) {
+    grid-column: 2 / span 2;
+  }
+}
+
+@media (min-width: 1020px) {
+  .gallery {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .gallery > .game,
+  .gallery > .game:nth-child(4):nth-last-child(2) {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 759px) {
+  .gallery {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .gallery > .game {
+    grid-column: span 2;
+  }
+
+  .gallery > .game:last-child:nth-child(odd) {
+    grid-column: 2 / span 2;
   }
 }
 
